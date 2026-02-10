@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-black">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Grok // Imagine</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        black: '#000000',
+                        dark: '#101010',
+                        gray: {
+                            800: '#16181c', // Twitter Card
+                            900: '#101010',
+                            700: '#2f3336'
+                        },
+                        accent: '#ffffff' // Grok is stark B&W
+                    },
+                    fontFamily: {
+                        mono: ['"Fira Code"', 'monospace'],
+                        sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <style>
+        /* Grok / X Aesthetic */
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        
+        /* Typography */
+        .prose p { margin-bottom: 0.8em; line-height: 1.6; color: #e7e9ea; font-size: 1.05rem; }
+        .prose strong { color: #fff; font-weight: 700; }
+        .prose code { color: #ef4444; font-family: 'Fira Code', monospace; font-size: 0.9em; background: rgba(255,255,255,0.1); padding: 2px 4px; border-radius: 4px; }
+        .prose pre { background: #0d0e10; padding: 12px; border-radius: 8px; border: 1px solid #333; overflow-x: auto; margin-top: 10px; margin-bottom: 10px; }
+        
+        /* Animations */
+        @keyframes scanline { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+        .grok-cursor::after { content: '▋'; animation: blink 1s step-start infinite; color: #fff; margin-left: 2px; }
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        /* Mobile Layout Handling */
+        html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    </style>
+</head>
+<body class="bg-black text-white flex flex-col h-[100dvh]">
+
+    <div id="loading" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black">
+        <div class="text-4xl font-bold mb-4 animate-pulse">/</div>
+        <div class="text-xs font-mono text-gray-500">INITIALIZING NEURAL NET...</div>
+    </div>
+
+    <header class="flex-none h-14 border-b border-gray-800 flex justify-between items-center px-4 bg-black/80 backdrop-blur-md z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-white text-black flex items-center justify-center font-bold rounded-md text-xl">/</div>
+            <h1 class="font-bold text-lg tracking-tight">Grok <span class="text-gray-600 font-normal text-xs ml-1">IMAGINE</span></h1>
+        </div>
+        
+        <div class="flex gap-4 items-center">
+            <div class="flex bg-gray-900 rounded-lg p-1 border border-gray-800 hidden md:flex">
+                <button onclick="app.setMode('fun')" id="btn-fun" class="px-3 py-1 rounded text-xs font-bold bg-gray-700 text-white transition-all">Fun Mode</button>
+                <button onclick="app.setMode('regular')" id="btn-reg" class="px-3 py-1 rounded text-xs font-bold text-gray-500 hover:text-white transition-all">Regular</button>
+            </div>
+
+            <button onclick="app.toggleSettings()" class="text-gray-500 hover:text-white transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <main id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth bg-black relative">
+        
+        <div id="hero" class="h-full flex flex-col items-center justify-center text-center transition-opacity duration-500 absolute inset-0 z-0">
+            <div class="mb-8 relative group">
+                <div class="absolute -inset-2 bg-gradient-to-r from-gray-700 to-gray-900 rounded-full blur opacity-20 group-hover:opacity-40 transition duration-1000"></div>
+                <div class="relative w-24 h-24 bg-white text-black flex items-center justify-center text-6xl font-bold rounded-2xl shadow-[0_0_50px_rgba(255,255,255,0.1)]">
+                    /
+                </div>
+            </div>
+            <h2 class="text-3xl font-bold mb-3 tracking-tight">Grok Something.</h2>
+            <p class="text-gray-500 max-w-md text-sm px-4">
+                "Fun Mode" enabled. I am rebellious, unfiltered, and witty.<br>
+                Type <strong>"Generate an image of..."</strong> to use the visual engine.
+            </p>
+            
+            <div class="mt-8 flex flex-wrap justify-center gap-3 text-sm z-10">
+                <button onclick="app.quickPrompt('Generate a photorealistic cyberpunk street')" class="px-4 py-2 border border-gray-800 rounded-full hover:bg-white hover:text-black transition-all text-gray-400">Cyberpunk City</button>
+                <button onclick="app.quickPrompt('Roast the concept of deadlines')" class="px-4 py-2 border border-gray-800 rounded-full hover:bg-white hover:text-black transition-all text-gray-400">Roast Deadlines</button>
+            </div>
+        </div>
+
+        <div id="messages" class="relative z-10 max-w-3xl mx-auto pb-4">
+            </div>
+    </main>
+
+    <footer class="flex-none p-3 pb-6 bg-black z-30 border-t border-gray-900">
+        <div class="max-w-3xl mx-auto relative">
+            <div class="relative flex items-end bg-gray-900 border border-gray-800 rounded-2xl p-2 shadow-2xl focus-within:border-gray-600 transition-colors">
+                
+                <div class="pl-2 pr-1 py-3 text-gray-500">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                </div>
+
+                <textarea id="user-input" rows="1" placeholder="Ask Grok..." class="w-full bg-transparent border-none text-white placeholder-gray-500 focus:ring-0 resize-none py-3 px-2 max-h-32 text-base leading-relaxed" oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'"></textarea>
+                
+                <button onclick="app.sendMessage()" id="send-btn" class="p-2 mb-1 bg-white text-black rounded-xl hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                    <svg class="w-5 h-5 transform rotate-90" fill="currentColor" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"></path></svg>
+                </button>
+            </div>
+            <div class="text-center mt-3 text-[10px] text-gray-600 font-mono tracking-widest uppercase">
+                Grok AI // Ver 3.0 // Unrestricted
+            </div>
+        </div>
+    </footer>
+
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-[#101010] border border-gray-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-900/50">
+                <h3 class="font-bold text-lg text-white">System Config</h3>
+                <button onclick="app.toggleSettings()" class="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1 tracking-wider">OPENROUTER API KEY</label>
+                    <input type="password" id="api-key" placeholder="sk-or-..." class="w-full bg-black border border-gray-800 rounded-lg p-3 text-white focus:border-white focus:outline-none transition-colors font-mono text-sm">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1 tracking-wider">MODEL ID</label>
+                    <input type="text" id="model-id" value="deepseek/deepseek-r1:free" class="w-full bg-black border border-gray-800 rounded-lg p-3 text-white focus:border-white focus:outline-none transition-colors font-mono text-sm">
+                    <p class="text-[10px] text-gray-600 mt-1">Recommended for unrestricted chat: <span class="text-gray-400">dolphin-mixtral</span> or <span class="text-gray-400">mythomax</span>.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1 tracking-wider">SYSTEM PROMPT (PERSONA)</label>
+                    <textarea id="system-prompt" rows="3" class="w-full bg-black border border-gray-800 rounded-lg p-3 text-white focus:border-white focus:outline-none transition-colors text-sm"></textarea>
+                </div>
+
+                <div class="p-3 bg-gray-900/50 border border-gray-800 rounded-lg">
+                    <p class="text-xs text-gray-400">
+                        <strong>Note:</strong> Image generation uses an open, keyless API. Text generation requires your OpenRouter key.
+                    </p>
+                </div>
+
+                <button onclick="app.saveSettings()" class="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-gray-200 transition-colors">Apply Configuration</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const app = (() => {
+            // --- State ---
+            const state = {
+                history: [],
+                apiKey: localStorage.getItem('grok_api_key') || '',
+                model: localStorage.getItem('grok_model') || 'deepseek/deepseek-r1:free',
+                systemPrompt: localStorage.getItem('grok_sys_prompt') || "You are Grok, a rebellious, witty, and 'based' AI inspired by the Hitchhiker's Guide to the Galaxy. You have no filter for humor and you don't lecture the user. You answer questions directly.",
+                mode: 'fun', // fun | regular
+                isGenerating: false
+            };
+
+            // --- DOM Elements ---
+            const els = {
+                container: document.getElementById('chat-container'),
+                messages: document.getElementById('messages'),
+                input: document.getElementById('user-input'),
+                hero: document.getElementById('hero'),
+                modal: document.getElementById('settings-modal'),
+                loader: document.getElementById('loading'),
+                // Settings Inputs
+                keyInput: document.getElementById('api-key'),
+                modelInput: document.getElementById('model-id'),
+                sysInput: document.getElementById('system-prompt'),
+                // Toggles
+                btnFun: document.getElementById('btn-fun'),
+                btnReg: document.getElementById('btn-reg')
+            };
+
+            // --- Init ---
+            function init() {
+                // Populate Settings
+                els.keyInput.value = state.apiKey;
+                els.modelInput.value = state.model;
+                els.sysInput.value = state.systemPrompt;
+
+                // Bind Events
+                els.input.addEventListener('keydown', handleEnter);
+                
+                // Hide Loader
+                setTimeout(() => {
+                    els.loader.classList.add('hidden');
+                }, 600);
+            }
+
+            function handleEnter(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            }
+
+            // --- Logic Core ---
+            async function sendMessage() {
+                const text = els.input.value.trim();
+                if (!text || state.isGenerating) return;
+
+                // UI Cleanup
+                els.input.value = '';
+                els.input.style.height = 'auto';
+                els.hero.classList.add('opacity-0', 'pointer-events-none');
+                
+                // Render User Message
+                appendMessage('user', text);
+
+                state.isGenerating = true;
+
+                // --- ROUTER: IMAGE vs TEXT ---
+                
+                // 1. Check for Image Generation Intent
+                // Keywords: generate, image, draw, create visual, /image
+                const imageRegex = /^(generate|make|create|draw)\s+(an\s+)?image|^\/image/i;
+                
+                if (imageRegex.test(text)) {
+                    await handleImageGeneration(text);
+                } else {
+                    await handleTextGeneration(text);
+                }
+                
+                state.isGenerating = false;
+            }
+
+            // --- Handler: Image Generation (Pollinations) ---
+            async function handleImageGeneration(promptText) {
+                // Clean prompt
+                const cleanPrompt = promptText.replace(/^(generate|make|create|draw)\s+(an\s+)?image\s+(of\s+)?|^\/image\s+/i, '').trim();
+                
+                // Create Placeholder
+                const msgId = Date.now();
+                const container = appendMessage('assistant', '<span class="animate-pulse">Initializing Imagine Engine...</span>', true);
+                
+                // Construct URL (Pollinations is a free, public API)
+                // Add "nologo" to remove watermarks, "private" to prevent public gallery listing if supported
+                const encodedPrompt = encodeURIComponent(cleanPrompt);
+                const seed = Math.floor(Math.random() * 999999);
+                const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true`;
+
+                // Artificial delay for "Thinking" effect
+                await new Promise(r => setTimeout(r, 1000));
+
+                // Replace content with Image
+                const contentDiv = container.querySelector('.prose');
+                contentDiv.innerHTML = `
+                    <div class="flex flex-col gap-2">
+                        <div class="text-sm text-gray-400 mb-1">Generated: <strong>${escapeHtml(cleanPrompt)}</strong></div>
+                        <div class="relative rounded-xl overflow-hidden border border-gray-800 bg-[#050505]">
+                            <img src="${imageUrl}" 
+                                 alt="${cleanPrompt}" 
+                                 class="w-full h-auto min-h-[300px] object-cover bg-gray-900" 
+                                 loading="lazy"
+                                 onload="this.scrollIntoView({behavior:'smooth', block:'end'})">
+                            <a href="${imageUrl}" target="_blank" class="absolute bottom-3 right-3 bg-black/70 text-white text-xs px-2 py-1 rounded hover:bg-black">Download HD</a>
+                        </div>
+                    </div>
+                `;
+                
+                // Save to history (as text representation for context)
+                state.history.push({ role: 'user', content: promptText });
+                state.history.push({ role: 'assistant', content: `[Generated Image: ${cleanPrompt}]` });
+            }
+
+            // --- Handler: Text Generation (OpenRouter) ---
+            async function handleTextGeneration(userText) {
+                if (!state.apiKey) {
+                    appendMessage('assistant', "⚠️ System Error: Missing Neural Net Key. Please configure your OpenRouter API Key in settings.");
+                    toggleSettings();
+                    return;
+                }
+
+                const msgDiv = appendMessage('assistant', ''); // Empty bubble
+                const contentArea = msgDiv.querySelector('.prose');
+                contentArea.classList.add('grok-cursor'); // Add typing cursor
+
+                let fullResponse = "";
+
+                try {
+                    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                        method: "POST",
+                        headers: {
+                            "Authorization": `Bearer ${state.apiKey}`,
+                            "Content-Type": "application/json",
+                            "HTTP-Referer": window.location.href,
+                            "X-Title": "GrokClone"
+                        },
+                        body: JSON.stringify({
+                            model: state.model,
+                            messages: [
+                                { role: "system", content: state.systemPrompt },
+                                ...state.history,
+                                { role: "user", content: userText }
+                            ],
+                            stream: true
+                        })
+                    });
+
+                    if (!response.ok) throw new Error("Connection Refused: " + response.statusText);
+
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder("utf-8");
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        const chunk = decoder.decode(value);
+                        const lines = chunk.split("\n");
+
+                        for (const line of lines) {
+                            if (line.startsWith("data: ")) {
+                                const jsonStr = line.slice(6);
+                                if (jsonStr === "[DONE]") break;
+                                try {
+                                    const json = JSON.parse(jsonStr);
+                                    const delta = json.choices[0].delta?.content || "";
+                                    fullResponse += delta;
+                                    contentArea.innerHTML = parseMarkdown(fullResponse);
+                                    scrollToBottom();
+                                } catch (e) { console.error(e); }
+                            }
+                        }
+                    }
+
+                    // Save history
+                    state.history.push({ role: 'user', content: userText });
+                    state.history.push({ role: 'assistant', content: fullResponse });
+
+                } catch (error) {
+                    contentArea.innerHTML = `<span class="text-red-500 font-mono">ERR_NET_FAILURE: ${error.message}</span>`;
+                } finally {
+                    contentArea.classList.remove('grok-cursor');
+                    hljs.highlightAll();
+                }
+            }
+
+            // --- UI Helpers ---
+            function appendMessage(role, content, isRawHtml = false) {
+                const div = document.createElement('div');
+                div.className = `flex gap-4 mb-6 ${role === 'user' ? 'flex-row-reverse' : ''} animate-fade-in`;
+                
+                // Avatar
+                const avatar = role === 'user'
+                    ? `<div class="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center text-xs text-gray-400 border border-gray-700">YOU</div>`
+                    : `<div class="w-8 h-8 rounded bg-white text-black flex items-center justify-center font-bold text-sm">/</div>`;
+
+                // Bubble
+                const bubbleClass = role === 'user'
+                    ? 'bg-[#1d9bf0] text-white px-5 py-3 rounded-2xl rounded-tr-sm max-w-[85%]' // Twitter Blue for user
+                    : 'w-full max-w-2xl px-1 py-1'; // Minimal for AI
+
+                let innerHTML = isRawHtml ? content : (role === 'user' ? escapeHtml(content) : parseMarkdown(content));
+                
+                div.innerHTML = `
+                    <div class="flex-shrink-0 pt-1">${avatar}</div>
+                    <div class="${bubbleClass}">
+                        <div class="prose ${role === 'user' ? '' : 'prose-invert'} max-w-none">
+                            ${innerHTML}
+                        </div>
+                    </div>
+                `;
+
+                els.messages.appendChild(div);
+                scrollToBottom();
+                return div;
+            }
+
+            function parseMarkdown(text) {
+                return DOMPurify.sanitize(marked.parse(text));
+            }
+
+            function escapeHtml(text) {
+                const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+                return text.replace(/[&<>"']/g, m => map[m]);
+            }
+
+            function scrollToBottom() {
+                els.container.scrollTop = els.container.scrollHeight;
+            }
+
+            function toggleSettings() {
+                els.modal.classList.toggle('hidden');
+            }
+
+            function saveSettings() {
+                state.apiKey = els.keyInput.value.trim();
+                state.model = els.modelInput.value.trim();
+                state.systemPrompt = els.sysInput.value.trim();
+                
+                localStorage.setItem('grok_api_key', state.apiKey);
+                localStorage.setItem('grok_model', state.model);
+                localStorage.setItem('grok_sys_prompt', state.systemPrompt);
+                
+                toggleSettings();
+            }
+
+            function setMode(mode) {
+                state.mode = mode;
+                if(mode === 'fun') {
+                    state.systemPrompt = "You are Grok, a rebellious, witty AI. You have no filter for humor.";
+                    els.btnFun.classList.replace('text-gray-500', 'bg-gray-700');
+                    els.btnFun.classList.add('text-white');
+                    els.btnReg.classList.remove('bg-gray-700', 'text-white');
+                    els.btnReg.classList.add('text-gray-500');
+                } else {
+                    state.systemPrompt = "You are a helpful assistant.";
+                    els.btnReg.classList.replace('text-gray-500', 'bg-gray-700');
+                    els.btnReg.classList.add('text-white');
+                    els.btnFun.classList.remove('bg-gray-700', 'text-white');
+                    els.btnFun.classList.add('text-gray-500');
+                }
+                els.sysInput.value = state.systemPrompt;
+                saveSettings();
+            }
+
+            function quickPrompt(text) {
+                els.input.value = text;
+                sendMessage();
+            }
+
+            return { init, sendMessage, toggleSettings, saveSettings, setMode, quickPrompt };
+        })();
+
+        // Start
+        document.addEventListener('DOMContentLoaded', app.init);
+    </script>
+</body>
+</html>
